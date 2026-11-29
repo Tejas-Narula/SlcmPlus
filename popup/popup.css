@@ -36,20 +36,22 @@ body {
 }
 
 .field {
-  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .field label {
-  display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  margin-bottom: 6px;
   color: #374151;
 }
 
 .field select {
-  width: 100%;
-  padding: 8px 10px;
+  width: 110px;
+  padding: 5px 8px;
   font-size: 13px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
@@ -67,10 +69,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  padding: 2px 0;
 }
 
 .result-label {
@@ -79,9 +78,41 @@ body {
 }
 
 .result-value {
-  font-size: 15px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.section-title {
+  font-size: 11px;
   font-weight: 700;
-  color: #d9531e;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0;
+  font-size: 13px;
+  color: #374151;
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #d9531e;
+  cursor: pointer;
 }
 
 .status {

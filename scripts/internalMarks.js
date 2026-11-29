@@ -2,7 +2,8 @@ const DEFAULT_SEMESTER = 'I';
 const table = document.querySelector('#kt_ViewTable');
 let observer;
 
-chrome.storage.sync.get(['gradYear'], ({ gradYear }) => {
+chrome.storage.sync.get(['gradYear', 'autoSelectSem'], ({ gradYear, autoSelectSem }) => {
+  if (autoSelectSem === false) return;
   const sem = gradYear ? calculateSemester(gradYear) : null;
   autoSelectSemester(sem ? sem.roman : DEFAULT_SEMESTER);
 });
