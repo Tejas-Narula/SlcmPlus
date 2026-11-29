@@ -3,19 +3,51 @@
   "name": "SlcmPlus",
   "version": "1.1",
   "description": "Improves the workflow and provide incredible and neccary insights for MUJ`s students",
-
+  "permissions": [
+    "storage"
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": "./images/icon.png"
+  },
   "content_scripts": [
     {
       "matches": [
-        "https://mujslcm.jaipur.manipal.edu/Student/Academic/AttendanceSummaryForStudent",
-        "https://mujslcm.jaipur.manipal.edu/Student/Academic/InternalMarkForStudent",
-        "https://mujslcm.jaipur.manipal.edu/Student/Academic/GradesForStudent"
+        "https://mujslcm.jaipur.manipal.edu/*"
       ],
-      "js": ["content.js"],
-      "css": ["styles.css"]
+      "js": [
+        "scripts/header.js"
+      ],
+      "css": [
+        "styles.css"
+      ]
+    },
+    {
+      "matches": [
+        "https://mujslcm.jaipur.manipal.edu/Student/Academic/AttendanceSummaryForStudent*"
+      ],
+      "js": [
+        "scripts/attendance.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://mujslcm.jaipur.manipal.edu/Student/Academic/InternalMarkForStudent*"
+      ],
+      "js": [
+        "scripts/semester.js",
+        "scripts/internalMarks.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://mujslcm.jaipur.manipal.edu/Student/Academic/GradesForStudent*"
+      ],
+      "js": [
+        "scripts/grades.js"
+      ]
     }
   ],
-
   "icons": {
     "16": "./images/icon.png",
     "48": "./images/icon.png",
