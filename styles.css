@@ -1,17 +1,36 @@
-.needed{
+.needed {
   color: black;
   font-size: 12px;
   font-style: italic;
 }
 
-.slcmplus-gpa{
+.slcmplus-gpa {
   color: #0b5ed7;
   font-size: 16px;
   font-weight: 700;
 }
 
-.slcmplus-credits{
+.slcmplus-credits {
   color: #1f2937;
   font-size: 14px;
   font-weight: 600;
+}
+
+.slcmplus-header-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  margin: auto 12px;
+  background-color: transparent;
+  color: #3f4254 !important;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.slcmplus-header-btn:hover {
+  color: #d9531e !important;
 }

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SLCMPlus</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>SLCMPlus</h1>
+      <span class="subtitle">MUJ Helper</span>
+    </div>
+
+    <div class="field">
+      <label for="gradYear">Graduating Year</label>
+      <select id="gradYear"></select>
+    </div>
+
+    <div class="result-card">
+      <span class="result-label">Current Semester</span>
+      <span id="semesterDisplay" class="result-value">—</span>
+    </div>
+
+    <p id="status" class="status"></p>
+  </div>
+
+  <script src="../scripts/semester.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
