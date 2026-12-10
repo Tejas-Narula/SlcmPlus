@@ -53,3 +53,8 @@
 .slcmplus-header-btn:hover {
   color: #d9531e !important;
 }
+
+.slcmplus-restored {
+  color: #6b7280;
+  font-style: italic;
+}

@@ -1,6 +1,8 @@
 const table = document.querySelector('#kt_ViewTable');
 let observer;
 
+runAutoSelectSemester();
+
 const gradePointMap = {
   "A+": 10,
   A: 9,

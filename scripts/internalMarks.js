@@ -1,43 +1,84 @@
-const DEFAULT_SEMESTER = 'I';
+const LOCAL_STORAGE_KEY = 'slcmplus_saved_marks';
 const table = document.querySelector('#kt_ViewTable');
 let observer;
+let savedMarksCache = {};
 
-chrome.storage.sync.get(['gradYear', 'autoSelectSem'], ({ gradYear, autoSelectSem }) => {
-  if (autoSelectSem === false) return;
-  const sem = gradYear ? calculateSemester(gradYear) : null;
-  autoSelectSemester(sem ? sem.roman : DEFAULT_SEMESTER);
-});
+runAutoSelectSemester();
 
 if (!table) {
   console.log("Table not found");
 } else {
   observer = new MutationObserver(processTable);
-  processTable();
+  loadSavedMarks(() => {
+    processTable();
+  });
 }
 
-function autoSelectSemester(semesterText) {
+function readWindowLocalStorage() {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeBothStorages(data) {
+  chrome.storage.local.set({ savedInternalMarks: data });
+  try {
+    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore quota or storage access errors
+  }
+}
+
+function mergeMarks(primary, fallback) {
+  const merged = JSON.parse(JSON.stringify(primary || {}));
+  let changed = false;
+
+  for (const [sem, subjects] of Object.entries(fallback || {})) {
+    if (!merged[sem]) merged[sem] = {};
+    for (const [subject, cols] of Object.entries(subjects || {})) {
+      if (!merged[sem][subject]) merged[sem][subject] = {};
+      for (const [col, val] of Object.entries(cols || {})) {
+        if (merged[sem][subject][col] === undefined) {
+          merged[sem][subject][col] = val;
+          changed = true;
+        }
+      }
+    }
+  }
+
+  return { merged, changed };
+}
+
+function loadSavedMarks(callback) {
+  const localFallback = readWindowLocalStorage();
+  chrome.storage.local.get(['savedInternalMarks'], ({ savedInternalMarks }) => {
+    const chromeData = savedInternalMarks || {};
+    const { merged, changed } = mergeMarks(chromeData, localFallback);
+    savedMarksCache = merged;
+
+    // Keep both storages in sync if either was missing entries
+    const localMissing = JSON.stringify(localFallback) !== JSON.stringify(merged);
+    if (changed || localMissing) {
+      writeBothStorages(savedMarksCache);
+    }
+
+    callback();
+  });
+}
+
+function getSelectedSemesterKey() {
   const selects = document.querySelectorAll('select');
   for (const select of selects) {
-    const targetOption = Array.from(select.options).find(
-      opt => opt.textContent.trim() === semesterText
-    );
-    if (!targetOption) continue;
-
-    // Only auto-select if nothing is selected yet
-    const currentText = select.options[select.selectedIndex]?.textContent.trim();
-    if (currentText && currentText !== 'Select Semester') return;
-
-    select.value = targetOption.value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-
-    const findBtn = Array.from(document.querySelectorAll('button, input[type="button"], input[type="submit"]')).find(
-      el => (el.textContent || el.value || '').trim() === 'Find'
-    );
-    if (findBtn) {
-      findBtn.click();
+    const hasSem = Array.from(select.options).some(opt => opt.textContent.trim() === 'I');
+    if (hasSem) {
+      const selected = select.options[select.selectedIndex]?.textContent.trim();
+      if (selected && selected !== 'Select Semester') return selected;
     }
-    return;
   }
+  return 'default';
 }
 
 function parseCell(cells, idx) {
@@ -50,7 +91,11 @@ function processTable() {
   if (observer) observer.disconnect();
 
   const rows = table.querySelectorAll('tr');
+  let cacheUpdated = false;
+
   if (rows.length > 1) {
+    const semKey = getSelectedSemesterKey();
+
     // Add 'Total' heading if not present
     const headerRow = rows[0];
     if (headerRow && headerRow.cells.length >= 8 && headerRow.cells[headerRow.cells.length - 1].textContent.trim() !== 'Total') {
@@ -60,10 +105,32 @@ function processTable() {
       headerRow.appendChild(th);
     }
 
-    // For each data row, sum horizontally and add cell
+    // For each data row, save/restore marks and compute total
     for (let i = 1; i < rows.length; i++) {
       const cells = rows[i].cells;
       if (cells.length < 8) continue;
+
+      const subjectKey = `${cells[0].textContent.trim()}|${cells[1].textContent.trim()}`;
+      const storedRow = savedMarksCache[semKey]?.[subjectKey];
+
+      // Save/update present marks or restore missing/'-' marks for columns 2..7
+      for (let col = 2; col <= 7; col++) {
+        const cell = cells[col];
+        const val = cell.textContent.trim();
+        const isEmpty = val === '' || val === '-';
+
+        if (!isEmpty && cell.dataset.slcmplusRestored !== 'true') {
+          if (!savedMarksCache[semKey]) savedMarksCache[semKey] = {};
+          if (!savedMarksCache[semKey][subjectKey]) savedMarksCache[semKey][subjectKey] = {};
+          if (savedMarksCache[semKey][subjectKey][col] !== val) {
+            savedMarksCache[semKey][subjectKey][col] = val;
+            cacheUpdated = true;
+          }
+        } else if (isEmpty && storedRow && storedRow[col] !== undefined) {
+          cell.dataset.slcmplusRestored = 'true';
+          cell.innerHTML = `<span class="slcmplus-restored" title="Restored from SLCMPlus local backup">${storedRow[col]}</span>`;
+        }
+      }
 
       const total =
         parseCell(cells, 2) +
@@ -73,15 +140,24 @@ function processTable() {
         parseCell(cells, 6) +
         parseCell(cells, 7);
 
-      // Add or update total cell
+      // Add or update total cell (preserve existing site total if present and not '-')
       if (cells.length === 8) {
         const td = document.createElement('td');
+        td.dataset.slcmplusCalc = 'true';
         td.innerHTML = `<span class="needed">${total}</span>`;
         rows[i].appendChild(td);
       } else if (cells.length === 9) {
-        cells[8].innerHTML = `<span class="needed">${total}</span>`;
+        const existingVal = cells[8].textContent.trim();
+        if (cells[8].dataset.slcmplusCalc === 'true' || existingVal === '' || existingVal === '-') {
+          cells[8].dataset.slcmplusCalc = 'true';
+          cells[8].innerHTML = `<span class="needed">${total}</span>`;
+        }
       }
     }
+  }
+
+  if (cacheUpdated) {
+    writeBothStorages(savedMarksCache);
   }
 
   if (observer) observer.observe(table, { childList: true, subtree: true });
