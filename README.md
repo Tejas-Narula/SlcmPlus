@@ -8,15 +8,20 @@ A Chrome extension for MUJ students that enhances the SLCM portal with attendanc
 
 ## Preview
 - Total marks shown:
-![Logo](./images/prev1.png)
+![Total Marks](./images/prev1.png)
+
+- Extension Popup:
+![Extension Popup](./images/popup-preview.png)
 
 ## Features
 
 - **Attendance Summary** — Shows how many classes are needed to reach 75% attendance or how many bunks you have left for each subject.
-- **Internal Marks** — Automatically sums internal marks horizontally into a **Total** column, and optionally auto-selects your current semester and clicks **Find**.
-- **Grades** — Calculates and displays your **Semester GPA** and total credits at the bottom of the grades table.
+- **Internal Marks** — Automatically sums internal marks horizontally into a rounded-up **Total** column (preserving official totals when present), backs up marks locally (including ETE) and restores them if removed later, and auto-selects your current semester.
+- **Grades** — Auto-selects your current semester and calculates your **Semester GPA** and total credits at the bottom of the grades table.
 - **Header Quick-Access Pins** — Pin your most-used pages (`Attendance Summary`, `Internal Marks`, `Grades`, `CGPA & Credits`, `Timetable`) directly to the SLCM header for one-click navigation.
 - **Extension Popup Settings** — Pick your **Graduating Year** to automatically calculate your current semester, customize header pins (updates live), toggle **Auto Select Sem**, and enable **Keep Session Alive** to prevent idle session timeouts.
+
+See [USAGE.md](./USAGE.md) for a detailed walkthrough of every feature and setting.
 
 ---
 

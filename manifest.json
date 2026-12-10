@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SlcmPlus",
-  "version": "1.1",
+  "version": "1.2",
   "description": "Improves the workflow and provide incredible and neccary insights for MUJ`s students",
   "permissions": [
     "storage"

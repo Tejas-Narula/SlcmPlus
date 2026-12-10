@@ -24,7 +24,11 @@ function readWindowLocalStorage() {
 }
 
 function writeBothStorages(data) {
-  chrome.storage.local.set({ savedInternalMarks: data });
+  try {
+    chrome.storage.local.set({ savedInternalMarks: data });
+  } catch {
+    // Extension context may be invalidated if reloaded without refreshing the tab
+  }
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
   } catch {
@@ -132,13 +136,14 @@ function processTable() {
         }
       }
 
-      const total =
+      const rawTotal =
         parseCell(cells, 2) +
         parseCell(cells, 3) +
         parseCell(cells, 4) +
         parseCell(cells, 5) +
         parseCell(cells, 6) +
         parseCell(cells, 7);
+      const total = Math.ceil(Number(rawTotal.toFixed(6)));
 
       // Add or update total cell (preserve existing site total if present and not '-')
       if (cells.length === 8) {
@@ -162,3 +167,64 @@ function processTable() {
 
   if (observer) observer.observe(table, { childList: true, subtree: true });
 }
+
+function getETEColIndex() {
+  const headerRow = table?.querySelector('tr');
+  if (headerRow) {
+    for (let i = 0; i < headerRow.cells.length; i++) {
+      if (headerRow.cells[i].textContent.toUpperCase().includes('ETE')) {
+        return i;
+      }
+    }
+  }
+  return 7;
+}
+
+// Hidden console helper:
+// window.postMessage({ slcmplus: 'list' }, '*')
+// window.postMessage({ slcmplus: 'setETE', marks: { 1: 35, 2: 40 } }, '*')
+window.addEventListener('message', (event) => {
+  if (event.source !== window || !event.data?.slcmplus || !table) return;
+
+  const rows = table.querySelectorAll('tr');
+  const semKey = getSelectedSemesterKey();
+  const eteCol = getETEColIndex();
+
+  if (event.data.slcmplus === 'list') {
+    const list = [];
+    for (let i = 1; i < rows.length; i++) {
+      const cells = rows[i].cells;
+      if (cells.length < 8) continue;
+      list.push({
+        row: i,
+        code: cells[0].textContent.trim(),
+        subject: cells[1].textContent.trim(),
+        ete: cells[eteCol]?.textContent.trim()
+      });
+    }
+    console.table(list);
+    return;
+  }
+
+  if (event.data.slcmplus === 'setETE' && event.data.marks) {
+    if (!savedMarksCache[semKey]) savedMarksCache[semKey] = {};
+
+    for (const [rowKey, markVal] of Object.entries(event.data.marks)) {
+      const rowIdx = parseInt(rowKey, 10);
+      const row = rows[rowIdx];
+      if (!row || row.cells.length < 8) continue;
+
+      const subjectKey = `${row.cells[0].textContent.trim()}|${row.cells[1].textContent.trim()}`;
+      if (!savedMarksCache[semKey][subjectKey]) savedMarksCache[semKey][subjectKey] = {};
+      savedMarksCache[semKey][subjectKey][eteCol] = String(markVal);
+
+      // Clear cell so processTable() renders the updated restored value
+      row.cells[eteCol].dataset.slcmplusRestored = 'true';
+      row.cells[eteCol].innerHTML = `<span class="slcmplus-restored" title="Restored from SLCMPlus local backup">${markVal}</span>`;
+    }
+
+    writeBothStorages(savedMarksCache);
+    processTable();
+    console.log(`SLCMPlus: Saved ETE marks for Sem ${semKey}`);
+  }
+});
