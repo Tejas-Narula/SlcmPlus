@@ -1,7 +1,10 @@
 const LOCAL_STORAGE_KEY = 'slcmplus_saved_marks';
+const LOCAL_GRADES_KEY = 'slcmplus_saved_grades';
 const table = document.querySelector('#kt_ViewTable');
 let observer;
 let savedMarksCache = {};
+let savedGradesCache = {};
+let showGradesEnabled = true;
 
 runAutoSelectSemester();
 
@@ -9,14 +12,19 @@ if (!table) {
   console.log("Table not found");
 } else {
   observer = new MutationObserver(processTable);
-  loadSavedMarks(() => {
-    processTable();
+  initInternalMarks();
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.showGradesInMarks) {
+      showGradesEnabled = changes.showGradesInMarks.newValue !== false;
+      processTable();
+    }
   });
 }
 
-function readWindowLocalStorage() {
+function readLocalJson(key) {
   try {
-    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
@@ -26,14 +34,10 @@ function readWindowLocalStorage() {
 function writeBothStorages(data) {
   try {
     chrome.storage.local.set({ savedInternalMarks: data });
-  } catch {
-    // Extension context may be invalidated if reloaded without refreshing the tab
-  }
+  } catch {}
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
-  } catch {
-    // Ignore quota or storage access errors
-  }
+  } catch {}
 }
 
 function mergeMarks(primary, fallback) {
@@ -56,20 +60,29 @@ function mergeMarks(primary, fallback) {
   return { merged, changed };
 }
 
-function loadSavedMarks(callback) {
-  const localFallback = readWindowLocalStorage();
-  chrome.storage.local.get(['savedInternalMarks'], ({ savedInternalMarks }) => {
-    const chromeData = savedInternalMarks || {};
-    const { merged, changed } = mergeMarks(chromeData, localFallback);
-    savedMarksCache = merged;
+function initInternalMarks() {
+  const localMarks = readLocalJson(LOCAL_STORAGE_KEY);
+  const localGrades = readLocalJson(LOCAL_GRADES_KEY);
 
-    // Keep both storages in sync if either was missing entries
-    const localMissing = JSON.stringify(localFallback) !== JSON.stringify(merged);
-    if (changed || localMissing) {
-      writeBothStorages(savedMarksCache);
-    }
+  chrome.storage.sync.get(['showGradesInMarks'], ({ showGradesInMarks }) => {
+    showGradesEnabled = showGradesInMarks !== false;
 
-    callback();
+    chrome.storage.local.get(['savedInternalMarks', 'savedGrades'], ({ savedInternalMarks, savedGrades }) => {
+      const { merged, changed } = mergeMarks(savedInternalMarks || {}, localMarks);
+      savedMarksCache = merged;
+      if (changed || JSON.stringify(localMarks) !== JSON.stringify(merged)) {
+        writeBothStorages(savedMarksCache);
+      }
+
+      // Merge grades (chrome.storage.local primary, window.localStorage fallback)
+      const mergedGrades = { ...localGrades, ...(savedGrades || {}) };
+      for (const [sem, map] of Object.entries(localGrades)) {
+        mergedGrades[sem] = { ...map, ...(mergedGrades[sem] || {}) };
+      }
+      savedGradesCache = mergedGrades;
+
+      processTable();
+    });
   });
 }
 
@@ -91,6 +104,10 @@ function parseCell(cells, idx) {
   return (!isNaN(num) && val !== '-' && val !== '') ? num : 0;
 }
 
+function clearGradeColumn() {
+  table.querySelectorAll('[data-slcmplus-grade="true"]').forEach(el => el.remove());
+}
+
 function processTable() {
   if (observer) observer.disconnect();
 
@@ -99,6 +116,11 @@ function processTable() {
 
   if (rows.length > 1) {
     const semKey = getSelectedSemesterKey();
+    const semGrades = savedGradesCache[semKey];
+    const hasGrades = Boolean(semGrades && Object.keys(semGrades).length > 0);
+
+    // Remove existing Grade column before re-evaluating
+    clearGradeColumn();
 
     // Add 'Total' heading if not present
     const headerRow = rows[0];
@@ -109,7 +131,15 @@ function processTable() {
       headerRow.appendChild(th);
     }
 
-    // For each data row, save/restore marks and compute total
+    // Add 'Grade' heading right after 'Total' if enabled and grades exist
+    if (showGradesEnabled && hasGrades && headerRow && headerRow.cells.length >= 9) {
+      const th = document.createElement('th');
+      th.textContent = 'Grade';
+      th.dataset.slcmplusGrade = 'true';
+      headerRow.appendChild(th);
+    }
+
+    // For each data row, save/restore marks, compute total, and append grade if available
     for (let i = 1; i < rows.length; i++) {
       const cells = rows[i].cells;
       if (cells.length < 8) continue;
@@ -157,6 +187,17 @@ function processTable() {
           cells[8].dataset.slcmplusCalc = 'true';
           cells[8].innerHTML = `<span class="needed">${total}</span>`;
         }
+      }
+
+      // Append Grade cell next to Total if enabled and grades exist
+      if (showGradesEnabled && hasGrades) {
+        const codeMatch = rows[i].textContent.match(/\b([A-Za-z]{2,6}\s*\d{3,5})\b/);
+        const code = codeMatch ? codeMatch[1].replace(/\s+/g, '').toUpperCase() : cells[1].textContent.trim().toUpperCase();
+        const grade = semGrades[code];
+        const td = document.createElement('td');
+        td.dataset.slcmplusGrade = 'true';
+        td.innerHTML = grade ? `<span class="slcmplus-grade">${grade}</span>` : '-';
+        rows[i].appendChild(td);
       }
     }
   }
@@ -218,7 +259,6 @@ window.addEventListener('message', (event) => {
       if (!savedMarksCache[semKey][subjectKey]) savedMarksCache[semKey][subjectKey] = {};
       savedMarksCache[semKey][subjectKey][eteCol] = String(markVal);
 
-      // Clear cell so processTable() renders the updated restored value
       row.cells[eteCol].dataset.slcmplusRestored = 'true';
       row.cells[eteCol].innerHTML = `<span class="slcmplus-restored" title="Restored from SLCMPlus local backup">${markVal}</span>`;
     }

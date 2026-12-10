@@ -5,6 +5,7 @@ const semesterDisplay = document.getElementById('semesterDisplay');
 const statusEl = document.getElementById('status');
 const pinCheckboxes = document.querySelectorAll('input[data-pin]');
 const autoSelectSemCheckbox = document.getElementById('autoSelectSem');
+const showGradesInMarksCheckbox = document.getElementById('showGradesInMarks');
 
 let statusTimeout;
 
@@ -13,7 +14,7 @@ initPopup();
 function initPopup() {
   populateGradYears();
 
-  chrome.storage.sync.get(['gradYear', 'pins', 'autoSelectSem'], ({ gradYear, pins, autoSelectSem }) => {
+  chrome.storage.sync.get(['gradYear', 'pins', 'autoSelectSem', 'showGradesInMarks'], ({ gradYear, pins, autoSelectSem, showGradesInMarks }) => {
     if (gradYear) {
       gradYearSelect.value = String(gradYear);
     }
@@ -25,11 +26,13 @@ function initPopup() {
     });
 
     autoSelectSemCheckbox.checked = autoSelectSem !== false;
+    showGradesInMarksCheckbox.checked = showGradesInMarks !== false;
   });
 
   gradYearSelect.addEventListener('change', () => updateDisplay(true));
   pinCheckboxes.forEach(cb => cb.addEventListener('change', savePins));
   autoSelectSemCheckbox.addEventListener('change', saveAutoSelectSem);
+  showGradesInMarksCheckbox.addEventListener('change', saveShowGradesInMarks);
 }
 
 function populateGradYears() {
@@ -81,4 +84,8 @@ function savePins() {
 
 function saveAutoSelectSem() {
   chrome.storage.sync.set({ autoSelectSem: autoSelectSemCheckbox.checked }, showSaved);
+}
+
+function saveShowGradesInMarks() {
+  chrome.storage.sync.set({ showGradesInMarks: showGradesInMarksCheckbox.checked }, showSaved);
 }
